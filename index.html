@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2026 말씀 팡팡 암송마스터</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root { --main-color: #d81b60; --bg-color: #fff5f7; }
+        body { font-family: 'Apple SD Gothic Neo', sans-serif; background-color: var(--bg-color); margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; min-height: 90vh; }
+        .container { width: 100%; max-width: 450px; background: white; padding: 25px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; }
+        h2 { color: var(--main-color); margin: 0 0 20px 0; font-size: 1.3rem; }
+        
+        /* 탭 메뉴 */
+        .tabs { display: flex; gap: 5px; margin-bottom: 20px; background: #fce4ec; padding: 5px; border-radius: 15px; }
+        .tab { flex: 1; padding: 12px; border-radius: 10px; cursor: pointer; font-size: 0.95rem; font-weight: bold; color: var(--main-color); transition: 0.2s; }
+        .tab.active { background: var(--main-color); color: white; }
+
+        /* 필터 & 난이도 설정 */
+        .filter-group { display: flex; justify-content: center; gap: 5px; margin-bottom: 10px; }
+        .filter-btn { padding: 6px 12px; font-size: 0.85rem; border: 1px solid var(--main-color); border-radius: 20px; background: white; color: var(--main-color); cursor: pointer; }
+        .filter-btn.active { background: var(--main-color); color: white; }
+        
+        .difficulty-selector { margin-bottom: 15px; font-size: 0.9rem; color: #666; }
+        select { padding: 5px; border-radius: 8px; border: 1px solid var(--main-color); color: var(--main-color); font-weight: bold; }
+
+        /* 말씀 박스 */
+        .verse-box { min-height: 180px; padding: 25px 20px; background: #fff9fa; border-radius: 20px; margin-bottom: 20px; border: 2px solid #fce4ec; cursor: pointer; }
+        #reference { font-weight: 800; font-size: 1.3rem; color: var(--main-color); margin-bottom: 15px; }
+        #content { font-size: 1.15rem; line-height: 1.8; color: #333; word-break: keep-all; }
+        
+        /* 빈칸 스타일 */
+        .quiz-blank { display: inline-block; border-bottom: 2px solid var(--main-color); background: #fce4ec; margin: 0 2px; border-radius: 3px; vertical-align: middle; }
+
+        /* 버튼 스타일 */
+        button.action-btn { border: none; padding: 15px; border-radius: 15px; font-size: 1rem; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 8px; transition: 0.2s; }
+        .primary-btn { background: var(--main-color); color: white; }
+        .secondary-btn { background: #f48fb1; color: white; }
+        button:active { transform: scale(0.98); }
+
+        /* 체크리스트 */
+        #checklist-view { display: none; text-align: left; }
+        .check-item { display: flex; align-items: center; padding: 12px 10px; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
+        .check-item input { width: 20px; height: 20px; accent-color: var(--main-color); margin-right: 12px; }
+        .progress-container { background: #eee; border-radius: 10px; height: 10px; margin: 10px 0 20px; overflow: hidden; }
+        #progress-bar { background: var(--main-color); height: 100%; width: 0%; transition: 0.5s; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>2026 말씀 팡팡 성경암송</h2>
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('main')">📖 말씀 퀴즈</div>
+        <div class="tab" onclick="switchTab('checklist')">✅ 나의 진도표</div>
+    </div>
+
+    <div id="main-view">
+        <div class="filter-group">
+            <button class="filter-btn active" onclick="setCategory('all', this)">전체</button>
+            <button class="filter-btn" onclick="setCategory('old', this)">구약</button>
+            <button class="filter-btn" onclick="setCategory('new', this)">신약</button>
+        </div>
+        
+        <div class="difficulty-selector">
+            난이도: 
+            <select id="difficulty">
+                <option value="0.3">쉬움 (30%)</option>
+                <option value="0.5" selected>보통 (50%)</option>
+                <option value="0.7">어려움 (70%)</option>
+            </select>
+        </div>
+
+        <div class="verse-box" onclick="toggleAnswer()">
+            <div id="reference">준비되셨나요?</div>
+            <div id="content">아래 버튼을 눌러주세요.</div>
+            <div id="hint-text" style="display:none; margin-top:15px; font-size:0.85rem; color:var(--main-color); font-weight:bold;">👆 터치하면 정답이 보입니다!</div>
+        </div>
+
+        <button class="action-btn primary-btn" onclick="nextVerse()">🎲 새로운 말씀 뽑기</button>
+        <button class="action-btn secondary-btn" onclick="startQuiz()">❓ 빈칸 퀴즈 도전</button>
+    </div>
+
+    <div id="checklist-view">
+        <div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--main-color);">
+            <span>암송 달성률</span> <span id="progress-text">0</span>%
+        </div>
+        <div class="progress-container"><div id="progress-bar"></div></div>
+        <div id="check-list"></div>
+    </div>
+</div>
+
+<script>
+    const verses = [
+        { cat: "old", ref: "민수기 6:24-26", text: "여호와는 네게 복을 주시고 너를 지키시기를 원하며 여호와는 그의 얼굴을 네게 비추사 은혜 베푸시기를 원하며 여호와는 그 얼굴을 네게로 향하여 드사 평강 주시기를 원하노라 할지니라 하라" },
+        { cat: "old", ref: "여호수아 1:9", text: "내가 네게 명령한 것이 아니냐 강하고 담대하라 두려워하지 말며 놀라지말라 네가 어디로 가든지 네 하나님 여호와가 너와 함께 하느니라 하시니라" },
+        { cat: "old", ref: "욥기 1:21", text: "이르되 내가 모태에서 알몸으로 나왔사온즉 또한 알몸이 그리로 돌아가올지라 주신 이도 여호와시오 거두신 이도 여호와시오니 여호와의 이름이 찬송을 받으실지니이다" },
+        { cat: "old", ref: "시편 117:1-2", text: "너희 모든나라들아 여호와를 찬양하며 너희 모든백성들아 그를 찬송할지어다 우리에게 향하신 여호와의 인자하심이 크시고 여호와의 진실하심이 영원함이로다 할렐루야" },
+        { cat: "old", ref: "시편 119:105", text: "주의 말씀은 내 발에 등이요 내 길에 빛이니이다" },
+        { cat: "old", ref: "잠언 16:9", text: "사람이 마음으로 자기의 길을 계획할지라도 그의 걸음을 인도하시는 이는 여호와시니라" },
+        { cat: "old", ref: "이사야 61:1", text: "주 여호와의 영이 내게 내리셨으니 이는 여호와께서 내게 기름을 부으사 가난한 자에게 아름다운 소식을 전하게 하려 하심이라 나를 보내사 마음이 상한 자를 고치며 포로된 자에게 자유를, 갇힌 자에게 놓임을 선포하며" },
+        { cat: "old", ref: "다니엘 12:3", text: "지혜 있는 자는 궁창의 빛과 같이 빛날 것이요 많은 사람을 옳은 데로 돌아오게 한 자는 별과 같이 영원토록 빛나리라" },
+        { cat: "new", ref: "마태복음 28:19-20", text: "그러므로 너희는 가서 모든 민족을 제자로 삼아 아버지와 아들과 성령의 이름으로 세례를 베풀고 내가 너희에게 분부한 모든 것을 가르쳐 지키게 하라 볼지어다 내가 세상 끝날까지 너희와 항상 함께 있으리라 하시니라" },
+        { cat: "new", ref: "마가복음 12:29-31", text: "예수께서 대답하시되 첫째는 이것이니 이스라엘아 들으라 주 곧 우리 하나님은 유일한 주시라 네 마음을 다하고 목숨을 다하고 뜻을 다하고 힘을 다하여 주 너의 하나님을 사랑하라 하신 것이요 둘째는 이것이니 네 이웃을 네 자신과 같이 사랑하라 하신 것이라 이보다 더 큰 계명이 없느니라" },
+        { cat: "new", ref: "요한복음 3:16-17", text: "하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 이는 그를 믿는 자마다 멸망하지 않고 영생을 얻게 하려 하심이라 하나님이 그 아들을 세상에 보내신 것은 세상을 심판하려 하심이 아니요 그로 말미암아 세상이 구원을 받게 하려 하심이라" },
+        { cat: "new", ref: "사도행전 4:12", text: "다른 이로써는 구원을 받을 수 없나니 천하 사람 중에 구원을 받을 만한 다른 이름을 우리에게 주신 일이 없음이라 하였더라" },
+        { cat: "new", ref: "로마서 8:26-28", text: "이와 같이 성령도 우리의 연약함을 도우시나니 우리는 마땅히 기도할 바를 알지 못하나 오직 성령이 하나님의 뜻대로 성도를 위하여 간구하심이니라 우리가 알거니와 하나님을 사랑하는 자들에게는 모든 것이 합력하여 선을 이루느니라" },
+        { cat: "new", ref: "고린도후서 5:17", text: "그런즉 누구든지 그리스도 안에 있으면 새로운 피조물이라 이전 것은 지나갔으니 보라 새 것이 되었도다" },
+        { cat: "new", ref: "에베소서 4:11-12", text: "그가 어떤 사람은 사도로, 어떤 사람은 선지자로, 복음 전하는 자로 삼으셨으니 이는 성도를 온전하게 하여 봉사의 일을 하게 하며 그리스도의 몸을 세우려 하심이라" },
+        { cat: "new", ref: "히브리서 11:1-2", text: "믿음은 바라는 것들의 실상이요 보이지 않는 것들의 증거니 선진들이 이로써 증거를 얻었느니라" }
+    ];
+
+    let currentVerse = null;
+    let currentCategory = 'all';
+    let isQuizMode = false;
+
+    // 초기 실행: 진도 불러오기 및 첫 말씀 세팅
+    window.onload = () => {
+        nextVerse();
+        loadChecklist();
+    };
+
+    function switchTab(tab) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        if(tab === 'main') {
+            document.querySelector('.tab:nth-child(1)').classList.add('active');
+            document.getElementById('main-view').style.display = 'block';
+            document.getElementById('checklist-view').style.display = 'none';
+        } else {
+            document.querySelector('.tab:nth-child(2)').classList.add('active');
+            document.getElementById('main-view').style.display = 'none';
+            document.getElementById('checklist-view').style.display = 'block';
+            loadChecklist();
+        }
+    }
+
+    function setCategory(cat, btn) {
+        currentCategory = cat;
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        nextVerse();
+    }
+
+    function nextVerse() {
+        isQuizMode = false;
+        document.getElementById('hint-text').style.display = 'none';
+        const filtered = currentCategory === 'all' ? verses : verses.filter(v => v.cat === currentCategory);
+        currentVerse = filtered[Math.floor(Math.random() * filtered.length)];
+        document.getElementById('reference').innerText = currentVerse.ref;
+        document.getElementById('content').innerText = currentVerse.text;
+    }
+
+    function startQuiz() {
+        if(!currentVerse) return;
+        isQuizMode = true;
+        document.getElementById('hint-text').style.display = 'block';
+        
+        const difficulty = parseFloat(document.getElementById('difficulty').value);
+        const words = currentVerse.text.split(' ');
+        
+        const quizHTML = words.map(w => {
+            // 난이도 확률에 따라 빈칸 생성 (글자 길이에 비례해 너비 조절)
+            return (Math.random() < difficulty && w.length >= 1) 
+                ? `<span class="quiz-blank" style="width:${w.length * 15}px; height:1.2rem;"></span>` 
+                : w;
+        }).join(' ');
+        
+        document.getElementById('content').innerHTML = quizHTML;
+    }
+
+    function toggleAnswer() {
+        if(isQuizMode && currentVerse) {
+            document.getElementById('content').innerText = currentVerse.text;
+            document.getElementById('hint-text').style.display = 'none';
+            isQuizMode = false;
+        }
+    }
+
+    // --- 진도 관리 (LocalStorage 사용) ---
+    function loadChecklist() {
+        const listDiv = document.getElementById('check-list');
+        const saved = JSON.parse(localStorage.getItem('bible_2026_save') || '{}');
+        
+        listDiv.innerHTML = verses.map((v, i) => `
+            <div class="check-item" onclick="toggleCheck(${i})">
+                <input type="checkbox" id="chk-${i}" ${saved[i] ? 'checked' : ''} onclick="event.stopPropagation(); toggleCheck(${i});">
+                <label>${i+1}. [${v.cat === 'old' ? '구약' : '신약'}] ${v.ref}</label>
+            </div>
+        `).join('');
+        updateProgress();
+    }
+
+    function toggleCheck(idx) {
+        const saved = JSON.parse(localStorage.getItem('bible_2026_save') || '{}');
+        saved[idx] = !saved[idx];
+        localStorage.setItem('bible_2026_save', JSON.stringify(saved));
+        loadChecklist(); // 화면 갱신
+    }
+
+    function updateProgress() {
+        const saved = JSON.parse(localStorage.getItem('bible_2026_save') || '{}');
+        const checkedCount = Object.values(saved).filter(v => v === true).length;
+        const percent = Math.round((checkedCount / verses.length) * 100);
+        
+        document.getElementById('progress-bar').style.width = percent + '%';
+        document.getElementById('progress-text').innerText = percent;
+
+        if (percent === 100) {
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        }
+    }
+</script>
+</body>
+</html>
