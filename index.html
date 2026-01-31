@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -11,12 +12,10 @@
         .container { width: 100%; max-width: 450px; background: white; padding: 25px; border-radius: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; }
         h2 { color: var(--main-color); margin: 0 0 20px 0; font-size: 1.3rem; }
         
-        /* 탭 메뉴 */
         .tabs { display: flex; gap: 5px; margin-bottom: 20px; background: #fce4ec; padding: 5px; border-radius: 15px; }
         .tab { flex: 1; padding: 12px; border-radius: 10px; cursor: pointer; font-size: 0.95rem; font-weight: bold; color: var(--main-color); transition: 0.2s; }
         .tab.active { background: var(--main-color); color: white; }
 
-        /* 필터 & 난이도 설정 */
         .filter-group { display: flex; justify-content: center; gap: 5px; margin-bottom: 10px; }
         .filter-btn { padding: 6px 12px; font-size: 0.85rem; border: 1px solid var(--main-color); border-radius: 20px; background: white; color: var(--main-color); cursor: pointer; }
         .filter-btn.active { background: var(--main-color); color: white; }
@@ -24,21 +23,33 @@
         .difficulty-selector { margin-bottom: 15px; font-size: 0.9rem; color: #666; }
         select { padding: 5px; border-radius: 8px; border: 1px solid var(--main-color); color: var(--main-color); font-weight: bold; }
 
-        /* 말씀 박스 */
-        .verse-box { min-height: 180px; padding: 25px 20px; background: #fff9fa; border-radius: 20px; margin-bottom: 20px; border: 2px solid #fce4ec; cursor: pointer; }
+        .verse-box { min-height: 180px; padding: 25px 20px; background: #fff9fa; border-radius: 20px; margin-bottom: 20px; border: 2px solid #fce4ec; cursor: pointer; position: relative; }
         #reference { font-weight: 800; font-size: 1.3rem; color: var(--main-color); margin-bottom: 15px; }
         #content { font-size: 1.15rem; line-height: 1.8; color: #333; word-break: keep-all; }
         
-        /* 빈칸 스타일 */
-        .quiz-blank { display: inline-block; border-bottom: 2px solid var(--main-color); background: #fce4ec; margin: 0 2px; border-radius: 3px; vertical-align: middle; }
+        /* 빈칸 스타일 수정 */
+        .quiz-blank { 
+            display: inline-block; 
+            min-width: 30px; 
+            border-bottom: 2px solid var(--main-color); 
+            background: #fce4ec; 
+            margin: 0 2px; 
+            border-radius: 3px; 
+            color: transparent; /* 평소엔 글자 숨김 */
+            cursor: help;
+            transition: background 0.3s;
+        }
+        .quiz-blank.revealed { 
+            color: #d81b60; 
+            background: transparent; 
+            font-weight: bold;
+        }
 
-        /* 버튼 스타일 */
         button.action-btn { border: none; padding: 15px; border-radius: 15px; font-size: 1rem; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 8px; transition: 0.2s; }
         .primary-btn { background: var(--main-color); color: white; }
         .secondary-btn { background: #f48fb1; color: white; }
         button:active { transform: scale(0.98); }
 
-        /* 체크리스트 */
         #checklist-view { display: none; text-align: left; }
         .check-item { display: flex; align-items: center; padding: 12px 10px; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
         .check-item input { width: 20px; height: 20px; accent-color: var(--main-color); margin-right: 12px; }
@@ -74,7 +85,7 @@
         <div class="verse-box" onclick="toggleAnswer()">
             <div id="reference">준비되셨나요?</div>
             <div id="content">아래 버튼을 눌러주세요.</div>
-            <div id="hint-text" style="display:none; margin-top:15px; font-size:0.85rem; color:var(--main-color); font-weight:bold;">👆 터치하면 정답이 보입니다!</div>
+            <div id="hint-text" style="display:none; margin-top:15px; font-size:0.85rem; color:var(--main-color); font-weight:bold;">👆 빈칸을 터치하면 정답이 보여요!</div>
         </div>
 
         <button class="action-btn primary-btn" onclick="nextVerse()">🎲 새로운 말씀 뽑기</button>
@@ -114,7 +125,6 @@
     let currentCategory = 'all';
     let isQuizMode = false;
 
-    // 초기 실행: 진도 불러오기 및 첫 말씀 세팅
     window.onload = () => {
         nextVerse();
         loadChecklist();
@@ -159,24 +169,34 @@
         const words = currentVerse.text.split(' ');
         
         const quizHTML = words.map(w => {
-            // 난이도 확률에 따라 빈칸 생성 (글자 길이에 비례해 너비 조절)
-            return (Math.random() < difficulty && w.length >= 1) 
-                ? `<span class="quiz-blank" style="width:${w.length * 15}px; height:1.2rem;"></span>` 
-                : w;
+            // 난이도 확률에 따라 빈칸 생성
+            if (Math.random() < difficulty && w.length >= 1) {
+                // 개별 단어를 span으로 감싸고 클릭 시 reveal 되도록 설정
+                return `<span class="quiz-blank" onclick="revealBlank(this, event)">${w}</span>`;
+            } else {
+                return w;
+            }
         }).join(' ');
         
         document.getElementById('content').innerHTML = quizHTML;
     }
 
+    // 개별 빈칸을 보여주는 함수
+    function revealBlank(el, event) {
+        event.stopPropagation(); // 부모(verse-box)의 클릭 이벤트 전파 방지
+        el.classList.add('revealed');
+    }
+
+    // 박스 전체 클릭 시 정답 토글 (기존 기능 유지)
     function toggleAnswer() {
         if(isQuizMode && currentVerse) {
+            // 전체 정답을 보여주고 퀴즈 모드 종료
             document.getElementById('content').innerText = currentVerse.text;
             document.getElementById('hint-text').style.display = 'none';
             isQuizMode = false;
         }
     }
 
-    // --- 진도 관리 (LocalStorage 사용) ---
     function loadChecklist() {
         const listDiv = document.getElementById('check-list');
         const saved = JSON.parse(localStorage.getItem('bible_2026_save') || '{}');
@@ -194,7 +214,7 @@
         const saved = JSON.parse(localStorage.getItem('bible_2026_save') || '{}');
         saved[idx] = !saved[idx];
         localStorage.setItem('bible_2026_save', JSON.stringify(saved));
-        loadChecklist(); // 화면 갱신
+        loadChecklist();
     }
 
     function updateProgress() {
@@ -212,3 +232,5 @@
 </script>
 </body>
 </html>
+
+     
